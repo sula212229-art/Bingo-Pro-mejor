@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Host PRO</title>
+
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+  background: linear-gradient(135deg, #0f172a, #111827);
+  color: white;
+  margin: 0;
+  padding: 15px;
+}
+
+h1 {
+  margin-top: 10px;
+  font-size: 28px;
+}
+
+.card {
+  background: #1f2937;
+  padding: 15px;
+  border-radius: 15px;
+  margin: 10px auto;
+  max-width: 400px;
+}
+
+input {
+  padding: 12px;
+  font-size: 18px;
+  border-radius: 10px;
+  border: none;
+  width: 80%;
+  text-align: center;
+}
+
+button {
+  padding: 12px 20px;
+  font-size: 18px;
+  margin-top: 10px;
+  cursor: pointer;
+  border-radius: 10px;
+  border: none;
+  background: gold;
+  font-weight: bold;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  padding: 5px;
+  background: #111827;
+  margin: 5px;
+  border-radius: 8px;
+}
+
+/* GANADOR */
+.win {
+  font-size: 40px;
+  color: gold;
+  margin-top: 20px;
+}
+
+.trophy {
+  font-size: 70px;
+}
+
+/* confeti */
+#confetti {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>👑 PANEL HOST PRO</h1>
+
+<div class="card">
+  <h3>Jugadores conectados</h3>
+  <ul id="lista"></ul>
+</div>
+
+<div class="card">
+  <h3>Elegir ganador</h3>
+  <input id="pinInput" placeholder="PIN ganador">
+  <br>
+  <button onclick="elegir()">🎯 Elegir ganador</button>
+</div>
+
+<div id="resultado"></div>
+
+<script>
+
+/* =========================
+   CAMBIA ESTO POR TU SERVER
+========================= */
+const SERVER = "https://TU-SERVIDOR.com";
+
+/* cargar jugadores */
+async function cargar() {
+  try {
+    let res = await fetch(`${SERVER}/jugadores`);
+    let data = await res.json();
+
+    let lista = document.getElementById("lista");
+    lista.innerHTML = "";
+
+    for (let pin in data) {
+      let li = document.createElement("li");
+      li.innerText = "PIN: " + pin;
+      lista.appendChild(li);
+    }
+  } catch (e) {
+    console.log("Error cargando jugadores");
+  }
+}
+
+setInterval(cargar, 2000);
+cargar();
+
+/* elegir ganador */
+async function elegir() {
+  let pin = document.getElementById("pinInput").value;
+
+  if (!pin) {
+    alert("Escribe un PIN");
+    return;
+  }
+
+  try {
+    await fetch(`${SERVER}/ganador`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ pin })
+    });
+
+    mostrarCelebracion(pin);
+
+  } catch (e) {
+    alert("Error enviando ganador");
+  }
+}
+
+/* mostrar celebración SIN romper página */
+function mostrarCelebracion(pin) {
+  document.getElementById("resultado").innerHTML = `
+    <div class="win">🎉 GANASTE 🎉</div>
+    <div>PIN ganador: <b>${pin}</b></div>
+    <div class="trophy">🏆</div>
+    <canvas id="confetti"></canvas>
+    <audio id="audio" src="https://www.soundjay.com/human/applause-8.mp3"></audio>
+  `;
+
+  let audio = document.getElementById("audio");
+  if (audio) audio.play().catch(()=>{});
+
+  lanzarConfeti();
+}
+
+/* confeti PRO */
+function lanzarConfeti() {
+  const canvas = document.getElementById("confetti");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  let piezas = [];
+
+  for (let i = 0; i < 120; i++) {
+    piezas.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 5 + 2,
+      d: Math.random() * 60
+    });
+  }
+
+  function dibujar() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "gold";
+
+    piezas.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    actualizar();
+  }
+
+  function actualizar() {
+    piezas.forEach(p => {
+      p.y += 2;
+      p.x += Math.sin(p.d);
+
+      if (p.y > canvas.height) {
+        p.y = 0;
+        p.x = Math.random() * canvas.width;
+      }
+    });
+  }
+
+  setInterval(dibujar, 30);
+}
+
+</script>
+
+</body>
+</html>

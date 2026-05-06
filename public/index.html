@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+
+<!-- 🔥 IMPORTANTE PARA MÓVIL -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Bingo PRO</title>
+
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+  color: white;
+  margin: 0;
+  padding: 10px;
+}
+
+/* Letras */
+#letters {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 320px;
+  margin: 15px auto;
+  font-weight: bold;
+  font-size: 22px;
+}
+
+#letters div {
+  color: gold;
+}
+
+/* Tablero */
+#board {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 95vw;
+  margin: auto;
+  gap: 6px;
+}
+
+/* Casillas */
+.cell {
+  aspect-ratio: 1;
+  background: white;
+  color: black;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 10px;
+  font-size: 14px;
+  user-select: none;
+  touch-action: manipulation;
+  transition: 0.2s;
+}
+
+.cell:active {
+  transform: scale(0.95);
+}
+
+.marked {
+  background: limegreen;
+  color: white;
+  box-shadow: 0 0 10px limegreen;
+}
+
+/* centro PIN */
+.center {
+  background: gold !important;
+  font-weight: bold;
+}
+
+/* ganador */
+#win {
+  font-size: 40px;
+  color: gold;
+  margin-top: 20px;
+}
+
+.trophy {
+  font-size: 70px;
+}
+
+button {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  background: gold;
+  font-weight: bold;
+}
+
+/* confeti */
+#confetti {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎲 BINGO PRO</h1>
+
+<div id="letters">
+  <div>B</div><div>I</div><div>N</div><div>G</div><div>O</div>
+</div>
+
+<div id="board"></div>
+
+<button onclick="generar()">🔄 Nuevo tablero</button>
+
+<script>
+
+/* =========================
+   🔥 CAMBIA TU BACKEND AQUÍ
+========================= */
+const SERVER = "https://TU-SERVIDOR.com";
+
+let PIN = Math.floor(1000 + Math.random() * 9000);
+
+/* registrar jugador */
+fetch(`${SERVER}/entrar`, {
+  method: "POST",
+  headers: {"Content-Type": "application/json"},
+  body: JSON.stringify({ pin: PIN })
+});
+
+/* generar tablero */
+function generar() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  let usados = [];
+
+  for (let i = 0; i < 25; i++) {
+    let cell = document.createElement("div");
+    cell.classList.add("cell");
+
+    /* centro = PIN */
+    if (i === 12) {
+      cell.innerText = PIN;
+      cell.classList.add("center");
+      board.appendChild(cell);
+      continue;
+    }
+
+    let num;
+    do {
+      num = Math.floor(Math.random() * 75) + 1;
+    } while (usados.includes(num));
+
+    usados.push(num);
+    cell.innerText = num;
+
+    /* 🔥 TOQUE OPTIMIZADO PARA MÓVIL */
+    cell.addEventListener("pointerdown", () => {
+      cell.classList.toggle("marked");
+
+      fetch(`${SERVER}/marcar`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ pin: PIN, numero: num })
+      }).catch(()=>{});
+    });
+
+    board.appendChild(cell);
+  }
+}
+
+generar();
+
+/* revisar ganador */
+let loop = setInterval(async () => {
+  try {
+    let res = await fetch(`${SERVER}/ganador`);
+    let data = await res.json();
+
+    if (data.ganador == PIN) {
+      document.getElementById("board").style.display = "none";
+      document.getElementById("letters").style.display = "none";
+      document.querySelector("button").style.display = "none";
+
+      document.body.innerHTML += `
+        <h1 id="win">🎉 GANASTE 🎉</h1>
+        <div class="trophy">🏆</div>
+        <canvas id="confetti"></canvas>
+      `;
+
+      lanzarConfeti();
+      clearInterval(loop);
+    }
+
+  } catch (e) {
+    console.log("error conexión");
+  }
+}, 2000);
+
+/* confeti PRO */
+function lanzarConfeti() {
+  const canvas = document.getElementById("confetti");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  let piezas = [];
+
+  for (let i = 0; i < 120; i++) {
+    piezas.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 5 + 2
+    });
+  }
+
+  function dibujar() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "gold";
+
+    piezas.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      p.y += 2;
+
+      if (p.y > canvas.height) {
+        p.y = 0;
+        p.x = Math.random() * canvas.width;
+      }
+    });
+  }
+
+  setInterval(dibujar, 30);
+}
+</script>
+
+</body>
+</html>
